@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Word编辑器</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            overflow: hidden;
+        }
+        #iframeEditor {
+            width: 100%;
+            height: 100vh;
+            border: none;
+        }
+        .loading {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 18px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="loading" id="loading">正在加载编辑器...</div>
+    <div id="iframeEditor" style="display: none;"></div>
+
+    <!-- OnlyOffice Document Server API -->
+    <script th:src="${docserviceApiUrl}"></script>
+    
+    <script th:inline="javascript">
+        var docEditor;
+        // 使用JSON字符串初始化配置
+        var configJson = /*[[${configJson}]]*/ '{}';
+        var config = JSON.parse(configJson);
+        
+        // 调试输出配置
+        console.log("OnlyOffice配置JSON:", configJson);
+        console.log("OnlyOffice配置对象:", config);
+        console.log("文档配置:", config.document);
+        console.log("文档Key:", config.document ? config.document.key : "未定义");
+        var users = '${users}';
+
+        // 编辑器事件处理
+        var onAppReady = function () {
+            console.log("编辑器已准备就绪");
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('iframeEditor').style.display = 'block';
+        };
+
+        var onDocumentStateChange = function (event) {
+            var title = document.title.replace(/^\*/g, "");
+            document.title = (event.data ? "*" : "") + title;
+        };
+
+        var onRequestEditRights = function () {
+            location.href = location.href.replace(RegExp("\&?action=\\w+", "i"), "") + "&action=edit";
+        };
+
+        var onError = function (event) {
+            console.error("编辑器错误:", event.data);
+            alert("编辑器发生错误: " + event.data);
+        };
+
+        var onOutdatedVersion = function (event) {
+            location.reload(true);
+        };
+
+        var onRequestClose = function () {
+            if (confirm('确定要关闭编辑器吗？')) {
+                docEditor.destroyEditor();
+                window.close();
+            }
+        };
+
+        var onRequestSaveAs = function (event) {
+            var title = event.data.title;
+            var url = event.data.url;
+            var data = {
+                title: title,
+                url: url
+            };
+            
+            fetch('/saveas', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(data)
+            }).then(response => response.json())
+            .then(result => {
+                if (result.error) {
+                    alert('保存失败: ' + result.error);
+                } else {
+                    alert('保存成功: ' + result.file);
+                }
+            });
+        };
+
+        var onRequestUsers = function (event) {
+            if (event && event.data) {
+                var c = event.data.c;
+                var requestedUsers = [];
+                
+                if (c === "info" && event.data.id) {
+                    for (var i = 0; i < event.data.id.length; i++) {
+                        for (var j = 0; j < users.length; j++) {
+                            if (users[j].id == event.data.id[i]) {
+                                requestedUsers.push(users[j]);
+                                break;
+                            }
+                        }
+                    }
+                } else {
+                    requestedUsers = users;
+                }
+                
+                docEditor.setUsers({
+                    "c": c,
+                    "users": requestedUsers
+                });
+            }
+        };
+
+        var onRequestSendNotify = function(event) {
+            console.log("用户被提及:", event.data);
+        };
+
+        // 设置编辑器配置
+        config.width = "100%";
+        config.height = "100%";
+        config.events = {
+            "onAppReady": onAppReady,
+            "onDocumentStateChange": onDocumentStateChange,
+            "onRequestEditRights": onRequestEditRights,
+            "onError": onError,
+            "onOutdatedVersion": onOutdatedVersion,
+            "onRequestClose": onRequestClose,
+            "onRequestSaveAs": onRequestSaveAs,
+            "onRequestUsers": onRequestUsers,
+            "onRequestSendNotify": onRequestSendNotify
+        };
+
+        // 初始化编辑器
+        var connectEditor = function () {
+            // 初始化编辑器
+            docEditor = new DocsAPI.DocEditor("iframeEditor", config);
+        };
+
+        // 页面加载完成后初始化编辑器
+        if (window.addEventListener) {
+            window.addEventListener("load", connectEditor);
+        } else if (window.attachEvent) {
+            window.attachEvent("load", connectEditor);
+        }
+    </script>
+</body>
+</html>

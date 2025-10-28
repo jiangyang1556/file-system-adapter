@@ -1,0 +1,47 @@
+server:
+  port: 8080
+
+spring:
+  datasource:
+    # 指定连接字符集为 Unicode 字符集编码规则为 UTF-8mb4
+    url: jdbc:mysql://localhost:3306/auth_service?useSSL=false&serverTimezone=Asia/Shanghai
+    username: root
+    password: 123456
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      connection-timeout: 30000
+      maximum-pool-size: 10
+      minimum-idle: 5
+  servlet:
+    multipart:
+          max-file-size: 50MB
+    max-request-size: 50MB
+
+onlyoffice:
+  docservice:
+    url: http://192.168.116.94:8888/
+  callback:
+    url: http://192.168.116.94:8080/viewer/track?fileId=
+  storage:
+    path: ./storage
+
+kkfileview:
+  online-preview:
+    url: http://192.168.116.94:8012/onlinePreview?url=
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+#    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+jwt:
+  secret: 6ad2951a4f934944a71f427d388ce91e
+  access-expiration: 300000    # 1分钟
+  refresh-expiration: 180000  # 7天
+
+minio:
+  endpoint: http://192.168.116.94:9000
+  bucket: file-system
+  access-key: minio-root
+  secret-key: jy123456
+  break-point-time: 1800000 # Redis缓存失效时间时间30分钟
+  expiry: 1800000
